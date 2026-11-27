@@ -11,3 +11,5 @@ Tags: continuous-delivery
 [Steve Smith - Continuous Delivery and the Theory of Constraints](https://vimeo.com/338843900)
 
 [Why is Everything So Slow? Measuring and Optimising How Engineering Teams Deliver](https://www.infoq.com/articles/measure-optimise-delivery/)
+
+[Goodhart's Law - Laws of Software Engineering](https://lawsofsoftwareengineering.com/laws/goodharts-law/): delivery metrics such as lead time and deployment frequency are useful indicators but get gamed once they are made targets

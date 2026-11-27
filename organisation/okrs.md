@@ -9,3 +9,5 @@ Tags: okrs, organisations, product
 [OKRs](https://medium.com/startup-tools/okrs-5afdc298bc28)
 
 [From six weeks roadmaps to OKRs](https://nerds.ontruck.com/from-six-weeks-roadmaps-to-okrs-2e0dc42aadd3)
+
+[Goodhart's Law](https://lawsofsoftwareengineering.com/laws/goodharts-law/) — "When a measure becomes a target, it ceases to be a good measure." A key result is a measure turned into a target, so it can be met while the objective it stood for is undermined: tickets closed without fixing bugs, coverage raised with tests that assert nothing. Treat key results as indicators of the objective, not substitutes for it, and pair several of them so no single number can be gamed.

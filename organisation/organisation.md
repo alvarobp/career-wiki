@@ -11,3 +11,5 @@
 | [Introducing Changes](introducing-changes/introducing-changes.md) |  | Álvaro Bautista Pino | March 20, 2023 1:21 PM |  |
 | [Autonomy / Alignment](autonomy-alignment.md) |  | Álvaro Bautista Pino | May 15, 2023 8:24 AM |  |
 | [Culture](culture.md) |  | Álvaro Bautista Pino | July 26, 2024 11:45 PM |  |
+
+[Goodhart's Law](goodharts-law.md)
