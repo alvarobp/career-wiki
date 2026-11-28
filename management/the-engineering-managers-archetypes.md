@@ -239,7 +239,7 @@ Maintains order, structure, policies. Process enforcer. Process-oriented EMs. Ex
 1. 🧮 **The Bureaucrat** – Process is the product. Paperwork > outcomes.
 2. 📞 **Pager Hero** – Addicted to being the fix-it savior. Prevents system resilience.
 3. 🧲 **Control Freak** – Centralizes everything. Blocks autonomy.
-4. 📏 **Micrometer** – Obsesses over metrics instead of meaning.
+4. 📏 **Micrometer** – Obsesses over metrics instead of meaning. See [Goodhart's Law](../organisation/goodharts-law.md): once a measure becomes a target, people optimise for the number and distort the work it was meant to reflect.
 5. 🚨 **The Worrier** – Always anxious. Kills momentum with worst-case scenarios.
 
 ---

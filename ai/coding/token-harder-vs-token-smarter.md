@@ -1,8 +1,6 @@
 # Token Harder vs Token Smarter
 
-**Sources:**
-- [Context engineering with Dex Horthy](https://www.youtube.com/watch?v=Usufn8IQJgw) - The Pragmatic Engineer, 2026-07-15
-- [Goodhart's Law](https://lawsofsoftwareengineering.com/laws/goodharts-law/) - Laws of Software Engineering
+**Source:** [Context engineering with Dex Horthy](https://www.youtube.com/watch?v=Usufn8IQJgw) - The Pragmatic Engineer, 2026-07-15
 
 ## Summary
 
@@ -51,7 +49,7 @@ His critique routes through **Eli Goldratt's *The Goal***: this is optimising **
 
 The underlying belief: *my job is to extract as much intelligence out of the machine god as I can.*
 
-[Goodhart's Law](https://lawsofsoftwareengineering.com/laws/goodharts-law/) names the failure mode: *when a measure becomes a target, it ceases to be a good measure.* Laws of Software Engineering lists this exact pattern as a recent variant: measuring AI tokens consumed per engineer (**tokenmaxxing**), where more tokens count as better and token counts become goals people must hit in their performance reviews. Tokens are a proxy for productivity. Once they become the target, people hit the number even when doing so works against what it was meant to measure.
+[Goodhart's Law](../../organisation/goodharts-law.md) names the failure mode: *when a measure becomes a target, it ceases to be a good measure.* Laws of Software Engineering lists this exact pattern as a recent variant: measuring AI tokens consumed per engineer (**tokenmaxxing**), where more tokens count as better and token counts become goals people must hit in their performance reviews. Tokens are a proxy for productivity. Once they become the target, people hit the number even when doing so works against what it was meant to measure.
 
 ## Token Smarter: Seeking Leverage
 
