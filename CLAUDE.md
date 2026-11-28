@@ -42,7 +42,9 @@ Leave them in their own style; when adding to one, match what is already there.
 ## Adding to the Wiki
 
 `bin/wiki-add` turns a source into wiki notes: it gets the content, asks Claude to plan which notes
-it becomes, drafts each one, and applies what you accept. Every model step after the plan runs with
+it becomes, drafts each one, and applies what you accept. The plan step may search the wiki with
+read-only tools (`Read`, `Grep`, `Glob`, `--restricted` to the wiki root, no MCP), so it can find the
+passages in existing notes a link belongs beside. Every model step after the plan runs with
 `claude -p --tools ""`, so the source has to be plain text by then.
 
 **Bundles** are how a source with pictures gets in. `bin/bundle.py` downloads a source into

@@ -455,6 +455,14 @@ printf '%s\n' "$SOURCE_CONTENT" > "$SOURCE_FILE"
 
 echo "Analyzing content..."
 
+# The planner searches the wiki itself: a title alone rarely shows the line a link
+# belongs next to. The source is untrusted text, so the tools stay read-only, MCP
+# servers stay off, and --restricted confines file reads to the wiki.
+plan_claude() {
+    (cd "$WIKI_DIR" && claude -p --restricted --strict-mcp-config \
+        --tools "Read,Grep,Glob" --allowedTools "Read,Grep,Glob")
+}
+
 WIKI_TREE=$(cd "$WIKI_DIR" && find . -type d | sed 's|^\./||' | grep -v '^\.$' \
     | grep -v "$NON_WIKI" | sort)
 # Existing notes with their titles, so the plan can spot material already covered
@@ -495,13 +503,20 @@ Only propose a merge when the source adds a distinct claim, contradicts what the
 new evidence for it. Merely being related to the topic is not enough — a merge that only adds a citation
 is not worth making.
 
-Only propose links FROM existing notes TO the new notes; the new notes cross-link each other automatically.
-Links are the easiest thing to over-propose, so the bar is high: propose one only when a reader of the
-EXISTING note is materially under-served without the pointer — the new note contradicts that note,
-changes how it should be read, or is its direct continuation. Sharing a general subject is not enough.
-Propose at most three, and none at all if none clear that bar.
+Before proposing merges or links, search the wiki — you are running in its root, with Grep, Glob and
+Read. Titles alone hide most of what a note covers, so grep for the source's key ideas and their
+synonyms, look beyond the section the new note goes in (an idea about metrics may matter to
+management, product, delivery or testing notes), and open the notes that match before judging them.
 
-Every action here costs the reader a review. Keep the whole plan under roughly six actions; if you have
+Only propose links FROM existing notes TO the new notes; the new notes cross-link each other automatically.
+Propose a link only when you can point at a specific line or passage in the EXISTING note that the new
+note explains, extends or contradicts, and name that passage in "what_it_adds" so the link can be placed
+beside it. Sharing a general subject is not enough. Many notes are bare lists of links with no prose
+to point at: link from one of those when the new note belongs in that list — its subject is one the
+new note directly applies to — and say why in "what_it_adds". Propose at most five, and none if none
+clear that bar.
+
+Every action here costs the reader a review. Keep the whole plan under roughly eight actions; if you have
 more, you are proposing low-value ones, so keep only the strongest and drop the rest.
 
 Respond with ONLY a valid JSON object, no markdown fences, no other text:
@@ -540,7 +555,7 @@ PLAN_PROMPT="${PLAN_PROMPT//__CONTENT__/$SOURCE_CONTENT}"
 PLAN_PROMPT="${PLAN_PROMPT//__WIKI_TREE__/$WIKI_TREE}"
 PLAN_PROMPT="${PLAN_PROMPT//__WIKI_FILES__/$WIKI_FILES}"
 
-PLAN_RAW=$(echo "$PLAN_PROMPT" | claude -p --tools "")
+PLAN_RAW=$(echo "$PLAN_PROMPT" | plan_claude)
 PLAN_FILE="$WORKDIR/plan.json"
 if ! echo "$PLAN_RAW" | python3 "$HELPERS" extract-json > "$PLAN_FILE" 2>"$WORKDIR/plan.err"; then
     echo "Error: failed to get a valid plan from Claude — $(cat "$WORKDIR/plan.err")" >&2
@@ -551,11 +566,20 @@ fi
 
 # Flatten the plan into one ordered action list. Merges and links are both scoped
 # edits to existing notes, so they share all the machinery from here on.
+# A link from a new note's own section page is dropped: ensure_listed wires that
+# one in at apply time, as a bare link, so reviewing it would be wasted.
 ACTIONS_FILE="$WORKDIR/actions.json"
 load_actions() {
-    if ! jq -e '[ (.new_notes[]? | {type: "new"} + .),
-                  (.merges[]?   | {type: "edit", kind: "merge"} + .),
-                  (.links[]?    | {type: "edit", kind: "link"} + .) ]' \
+    if ! jq -e '
+        def page_for: (.category | split("/")) as $d
+            | if .filename == $d[-1]
+              then ($d[:-1] | if length == 0 then "README.md" else join("/") + "/" + .[-1] + ".md" end)
+              else .category + "/" + $d[-1] + ".md" end;
+        ([.new_notes[]? | page_for]) as $listed
+        | [ (.new_notes[]? | {type: "new"} + .),
+            (.merges[]?   | {type: "edit", kind: "merge"} + .),
+            (.links[]?    | select(.path as $p | $listed | index($p) | not)
+                          | {type: "edit", kind: "link"} + .) ]' \
             "$PLAN_FILE" > "$ACTIONS_FILE" 2>/dev/null; then
         echo "The plan is not in the expected format." >&2
         return 1
@@ -687,7 +711,7 @@ refine_plan() {
 
     echo "Re-planning..."
     raw=$(printf '%s\n\nYou previously proposed this plan:\n%s\n\nRevise it as instructed: %s\n\nRespond with ONLY the revised plan, in the same JSON format.\n' \
-        "$PLAN_PROMPT" "$(cat "$PLAN_FILE")" "$feedback" | claude -p --tools "")
+        "$PLAN_PROMPT" "$(cat "$PLAN_FILE")" "$feedback" | plan_claude)
     if ! echo "$raw" | python3 "$HELPERS" extract-json > "$WORKDIR/plan-new.json" 2>/dev/null; then
         echo "Couldn't parse the revised plan — keeping the previous one." >&2
         return 1
@@ -862,6 +886,25 @@ draft_edit() {
         return 1
     fi
 
+    # A merge brings in material from another source, so it is credited there. A link
+    # points at the wiki note this source becomes, which carries its own Source line,
+    # so it gets that note's exact relative path and no source attribution
+    local new_notes="" j source_rules
+    source_rules='- Attribute the new material to the new source, since the note was written from a different one.
+- If the note'"'"'s header carries a single "**Source:**" line and you are adding material from a
+  different source, replace that line with a "**Sources:**" list naming both.'
+    if [ "$(field "$i" kind)" = "link" ]; then
+        source_rules='- Add the link and at most one short sentence on why it belongs here. Do not summarise the
+  source, mention or link the source URL, or touch the note'"'"'s Source line: the linked note credits it.'
+        for j in $(seq 0 $((ACTION_COUNT - 1))); do
+            [ "$(field "$j" type)" = "new" ] || continue
+            new_notes="$new_notes
+- $(field "$j" title) — link to it as [$(field "$j" title)]($(python3 "$HELPERS" relpath "$(target_rel "$j")" "$rel"))"
+        done
+        new_notes="This edit adds a link to a new wiki note. Link to the wiki note with exactly this
+markdown, never to the source URL:$new_notes"
+    fi
+
     read -r -d '' EDIT_PROMPT <<'PROMPT_EOF' || true
 You are making a SCOPED edit to an existing note in a personal knowledge wiki.
 
@@ -876,13 +919,12 @@ __CONTENT__
 --- END SOURCE ---
 
 What this edit must add: __WHAT__
+__NEW_NOTES__
 
 Rules:
 - Change as little as possible. Do not rewrite, reorder or reformat anything you are not adding to.
 - Match the note's existing voice, heading style and level of detail.
-- Attribute the new material to the new source, since the note was written from a different one.
-- If the note's header carries a single "**Source:**" line and you are adding material from a
-  different source, replace that line with a "**Sources:**" list naming both.
+__SOURCE_RULES__
 - Every anchor must be copied VERBATIM from the current content above and must appear exactly once
   in it. Never anchor on a blank line or on a line that repeats elsewhere in the note.
 
@@ -895,6 +937,8 @@ PROMPT_EOF
     EDIT_PROMPT="${EDIT_PROMPT//__URL__/$URL}"
     EDIT_PROMPT="${EDIT_PROMPT//__CONTENT__/$SOURCE_CONTENT}"
     EDIT_PROMPT="${EDIT_PROMPT//__WHAT__/$(field "$i" what_it_adds)}"
+    EDIT_PROMPT="${EDIT_PROMPT//__NEW_NOTES__/$new_notes}"
+    EDIT_PROMPT="${EDIT_PROMPT//__SOURCE_RULES__/$source_rules}"
 
     echo "$EDIT_PROMPT" | claude -p --tools "" \
         | python3 "$HELPERS" extract-json > "$WORKDIR/draft-$i.json"
