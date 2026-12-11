@@ -1075,6 +1075,11 @@ fi
 
 # --- Step 6: Apply ---
 
+# Every path the apply step writes is recorded here, so the commit at the end
+# takes exactly what this run changed and nothing else in the working tree.
+# Several writers run inside command substitutions, hence a file, not an array.
+touched() { echo "$1" >> "$WORKDIR/touched"; }
+
 # Navigation in this vault is the links a section's page carries, so a note that
 # nothing lists is a note nobody finds. These wire a new note into that list.
 
@@ -1118,10 +1123,12 @@ ensure_listed() {
         # This runs inside a command substitution, so the summary is passed back
         # through a file rather than by appending to APPLIED in a subshell
         echo "wrote    $page  (new section page)" >> "$WORKDIR/created-pages"
+        touched "$page"
         ensure_listed "$page" "$page_title" > /dev/null
     fi
 
     if [ -n "$(python3 "$HELPERS" index-link "$WIKI_DIR/$page" "$WIKI_DIR/$rel" "$title")" ]; then
+        touched "$page"
         printf '  (listed in %s)' "$page"
     fi
     return 0
@@ -1138,9 +1145,11 @@ index_new_note() {
 # along: copy it into the category's images/ folder and rewrite the link the way
 # the wiki already writes them. Echoes what to append to the summary line.
 wire_note_images() {
-    local copied
+    local names name copied
     [ -n "$BUNDLE_DIR" ] || return 0
-    copied=$(python3 "$HELPERS" wire-images "$1" "$BUNDLE_DIR/images" | wc -l | tr -d ' ')
+    names=$(python3 "$HELPERS" wire-images "$WIKI_DIR/$1" "$BUNDLE_DIR/images")
+    for name in $names; do touched "$(dirname "$1")/images/$name"; done
+    copied=$(printf '%s' "$names" | grep -c . || true)
     [ "$copied" -gt 0 ] && printf '  (+%s image%s)' "$copied" "$([ "$copied" = 1 ] || echo s)"
     return 0
 }
@@ -1159,10 +1168,12 @@ for i in $(seq 0 $((ACTION_COUNT - 1))); do
         fi
         mkdir -p "$(dirname "$target")"
         cp "$WORKDIR/draft-$i.md" "$target"
-        APPLIED+=("wrote    $rel$(wire_note_images "$target")$(index_new_note "$i" "$rel")")
+        touched "$rel"
+        APPLIED+=("wrote    $rel$(wire_note_images "$rel")$(index_new_note "$i" "$rel")")
     elif python3 "$HELPERS" apply-hunks "$target" "$WORKDIR/draft-$i.json" "$WORKDIR/final-$i.md"; then
         cp "$WORKDIR/final-$i.md" "$target"
-        APPLIED+=("edited   $rel$(wire_note_images "$target")")
+        touched "$rel"
+        APPLIED+=("edited   $rel$(wire_note_images "$rel")")
     else
         echo "Failed to apply the edit to $rel — left unchanged." >&2
     fi
@@ -1183,3 +1194,81 @@ if [ -n "$BUNDLE_DIR" ]; then
     echo
     echo "The whole downloaded source — text, images, raw payload — is in $BUNDLE_DIR"
 fi
+
+# --- Step 7: Commit ---
+
+# Offer to commit what this run wrote, and only that: other changes in the
+# working tree stay out of it. The message follows the house style — "Add
+# <Author>'s <Title>", a body naming where else it was linked, no attribution.
+commit_changes() {
+    git -C "$REPO_ROOT" rev-parse --git-dir >/dev/null 2>&1 || return 0
+    [ -s "$WORKDIR/touched" ] || return 0
+
+    local paths=() p
+    while IFS= read -r p; do paths+=("$p"); done < <(sort -u "$WORKDIR/touched")
+
+    local changes="$WORKDIR/commit-changes.txt"
+    {
+        echo "Source: ${URL:-pasted text}"
+        echo
+        echo "What was applied:"
+        printf '%s\n' "${APPLIED[@]}"
+        echo
+        for p in "${paths[@]}"; do
+            case "$p" in */images/*) continue ;; esac
+            if git -C "$REPO_ROOT" ls-files --error-unmatch -- "$p" >/dev/null 2>&1; then
+                git -C "$REPO_ROOT" --no-pager diff -- "$p"
+            else
+                echo "=== new file: $p ==="
+                head -40 "$REPO_ROOT/$p"
+            fi
+            echo
+        done
+    } > "$changes"
+
+    local prompt msg
+    prompt="Write a git commit message for these changes to a personal markdown wiki.
+
+Match the style of the repository's recent commits:
+
+$(git -C "$REPO_ROOT" --no-pager log -6 --format='%s%n%n%b%n---')
+
+Rules:
+- Subject: imperative, at most ~65 characters, no trailing period. For a new note
+  from a source, \"Add <Author>'s <Title>\" (or \"Add <Title>\" without a known author).
+- Body (optional, wrapped at 72 columns): where else the note was linked or what
+  else changed, in a sentence or two. Leave it out when the subject says it all.
+- No co-authors, trailers, footers or any mention of AI tools.
+- Output only the message: no code fences, no commentary.
+
+The changes:
+
+$(cat "$changes")"
+
+    echo
+    echo "Drafting a commit message..."
+    msg=$(echo "$prompt" | claude -p --tools "" 2>/dev/null \
+        | sed -e '/^```/d' -e '/^Co-Authored-By:/Id' | sed -e '/./,$!d') || msg=""
+    if [ -z "$msg" ]; then
+        local title
+        title=$(grep -m1 '^wrote ' <<< "$(printf '%s\n' "${APPLIED[@]}")" | awk '{print $2}')
+        if [ -n "$title" ]; then
+            msg="Add $(head -1 "$REPO_ROOT/$title" | sed 's/^# *//')"
+        else
+            msg="Update $(basename "${paths[0]}" .md)"
+        fi
+    fi
+
+    echo
+    gum style --border rounded --padding "0 1" --width "$(box_width)" "$msg" \
+        "" "$(printf '  %s\n' "${paths[@]}")"
+    if gum confirm "Commit these changes?" --affirmative "Yes" --negative "No"; then
+        git -C "$REPO_ROOT" add -- "${paths[@]}"
+        git -C "$REPO_ROOT" commit -q -m "$msg" -- "${paths[@]}" \
+            && echo "Committed: $(git -C "$REPO_ROOT" log -1 --format='%h %s')"
+    else
+        echo "Left uncommitted."
+    fi
+}
+
+commit_changes
