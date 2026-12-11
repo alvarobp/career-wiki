@@ -22,6 +22,8 @@ Every skill can be invoked manually by the user. Some can additionally be invoke
 
 **Matt Pocock skills vs. Superpowers:** Superpowers is primarily *model-invoked* (gives the agent superpowers). Pocock prefers *user-invoked* to stay in full control, minimizing context load at the cost of his own cognitive load. His rationale: model invocation buys **unpredictability** — the model may skip a perfectly relevant skill — which then forces you to *eval* your skills to confirm they fire correctly. User invocation removes that entire class of problem.
 
+For how to build that eval, see [Eval Engineering: Testing Your Agent Instructions](./eval-engineering.md). It covers the built-in `claude plugin eval`, which runs each case with and without the skill and reports the difference.
+
 ## 2. Structure — The Internal Layout
 
 Think of most skills as composed of two units:

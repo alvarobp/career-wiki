@@ -31,3 +31,5 @@
 [Zero Token Architecture: Infer Once, Export, Run Without Inference](zero-token-architecture.md)
 
 [The Home Repo Pattern](home-repo-pattern.md)
+
+[Eval Engineering: Testing Your Agent Instructions](eval-engineering.md)

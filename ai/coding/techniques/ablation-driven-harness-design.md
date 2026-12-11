@@ -6,7 +6,7 @@
 
 Boris Cherny, creator of Claude Code, describes how the Claude Code team rebuilds its harness with every model release: they delete the entire system prompt, bring it back line by line, and measure the impact of each line. They call this an **ablation** — an eval where you delete things to figure out their impact. With Opus 5 they deleted over 80% of the Claude Code system prompt, because most of it existed to correct behaviours that the new model simply gets right on its own.
 
-The same advice applies to anyone building on models, not just harness authors: every six months, delete your CLAUDE.md, your skills, and your hooks, and see what the model does. Instructions written for a past model generation are dead weight the current model reads on every single turn. Evals last a bit longer than prompts, but they saturate too and eventually get thrown away.
+The same advice applies to anyone building on models, not just harness authors: every six months, delete your CLAUDE.md, your skills, and your hooks, and see what the model does. Instructions written for a past model generation are dead weight the current model reads on every single turn. Evals last a bit longer than prompts, but they saturate too and eventually get thrown away. [Eval Engineering: Testing Your Agent Instructions](./eval-engineering.md) shows how to measure this one rule at a time, running the agent 5 times with the rule and 5 without; in its TDD example the rule turned out to be redundant for GPT 6.2.
 
 ## The Ablation Loop
 

@@ -33,6 +33,9 @@ Three properties matter:
 ## Closing the Loop: Scorers → Self-Improvement
 
 - **Scorers** are online evals. Agents use **LLM-as-judge** to grade completed runs. Example: a scorer that flags agents writing **redundant tests**, a common failure mode of coding agents.
+
+  - [Eval Engineering: Testing Your Agent Instructions](../techniques/eval-engineering.md) argues for a grader pyramid: code graders by default, an LLM judge only where a script can't decide, and humans to check that the graders are right.
+
 - Every failed score is an improvement opportunity. Grading by hand is possible, but agents are more efficient at it.
 - **Self-improvement loop**: observer agents aggregate the failures, find patterns, and propose changes to the factory definition. Example: "read more skills before implementing", backed by "I saw this fail 37 times", delivered as **a PR to the factory definition**.
 - The core idea: build loops in which agents spot problems and then fix the system that caused them.
